@@ -236,7 +236,10 @@ bool SummonAction::Teleport(Player* summoner, Player* player, bool preserveAuras
                 if (!preserveAuras)
                     player->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_TELEPORTED |
                                                           AURA_INTERRUPT_FLAG_CHANGE_MAP);
-                player->TeleportTo(mapId, x, y, z, 0);
+                // Without newInstance, the core keeps the player in the old copy of the same dungeon.
+                bool const newInstance =
+                    player->GetMapId() == mapId && player->GetInstanceId() != summoner->GetInstanceId();
+                player->TeleportTo(mapId, x, y, z, 0, 0, nullptr, newInstance);
                 if (player->GetPet())
                     player->GetPet()->NearTeleportTo(x, y, z, player->GetOrientation());
                 if (player->GetGuardianPet())

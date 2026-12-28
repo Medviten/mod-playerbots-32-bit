@@ -53,7 +53,9 @@ bool AcceptInvitationAction::Execute(Event /*event*/)
 
     botAI->TellMaster(PlayerbotTextMgr::instance().GetBotTextOrDefault("hello", "Hello", {}));
 
-    if (sPlayerbotAIConfig.SummonWhenGroup && bot->GetDistance(inviter) > sPlayerbotAIConfig.SightDistance)
+    // GetDistance() ignores the map, so a bot in another copy of the dungeon can look near.
+    if (sPlayerbotAIConfig.SummonWhenGroup &&
+        (!bot->IsInMap(inviter) || bot->GetDistance(inviter) > sPlayerbotAIConfig.SightDistance))
     {
         Teleport(inviter, bot, true);
     }
