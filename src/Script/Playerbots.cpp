@@ -19,6 +19,7 @@
 #include "GatherNodeMgr.h"
 #include "GlobalScript.h"
 #include "GuildTaskMgr.h"
+#include "LFG.h"
 #include "LootAction.h"
 #include "PlayerScript.h"
 #include "PlayerbotAIConfig.h"
@@ -142,7 +143,8 @@ public:
         PLAYERHOOK_CAN_PLAYER_USE_CHANNEL_CHAT,
         PLAYERHOOK_ON_GIVE_EXP,
         PLAYERHOOK_ON_BEFORE_TELEPORT,
-        PLAYERHOOK_ON_MAP_CHANGED
+        PLAYERHOOK_ON_MAP_CHANGED,
+        PLAYERHOOK_NOT_AVOID_SATISFY
     }) {}
 
     void OnPlayerLogin(Player* player) override
@@ -261,6 +263,20 @@ public:
 
         if (sPlayerbotAIConfig.RestrictHealerDPS)
             botAI->EvaluateHealerDpsStrategy();
+    }
+
+    // Bots skip the quest, item and achievement requirements of an instance. The level limits still apply.
+    bool OnPlayerNotAvoidSatisfy(Player* player, DungeonProgressionRequirements const* ar, uint32 /*targetMap*/,
+                                 bool /*report*/) override
+    {
+        // The login check runs before the bot has its AI, so the session identifies the bot.
+        if (!sPlayerbotAIConfig.IgnoreInstanceRequirements || !player->GetSession()->IsHeadless())
+            return true;
+
+        if (sWorld->getBoolConfig(CONFIG_INSTANCE_IGNORE_LEVEL))
+            return false;
+
+        return player->GetLevel() < ar->levelMin || (ar->levelMax && player->GetLevel() > ar->levelMax);
     }
 
     void OnPlayerAfterUpdate(Player* player, uint32 diff) override
@@ -497,8 +513,21 @@ class PlayerbotsGlobalScript : public GlobalScript
 {
 public:
     PlayerbotsGlobalScript() : GlobalScript("PlayerbotsGlobalScript", {
-        GLOBALHOOK_CAN_CREATE_LFG_PROPOSAL
+        GLOBALHOOK_CAN_CREATE_LFG_PROPOSAL,
+        GLOBALHOOK_ON_INITIALIZE_LOCKED_DUNGEONS
     }) {}
+
+    // Same rule as OnPlayerNotAvoidSatisfy, for the dungeon finder
+    void OnInitializeLockedDungeons(Player* player, uint8& /*level*/, uint32& lockData,
+                                    lfg::LFGDungeonData const* /*dungeon*/) override
+    {
+        if (!sPlayerbotAIConfig.IgnoreInstanceRequirements || !player->GetSession()->IsHeadless())
+            return;
+
+        if (lockData == lfg::LFG_LOCKSTATUS_QUEST_NOT_COMPLETED || lockData == lfg::LFG_LOCKSTATUS_MISSING_ITEM ||
+            lockData == lfg::LFG_LOCKSTATUS_MISSING_ACHIEVEMENT)
+            lockData = 0;
+    }
 
     // Never form a dungeon group made only of bots
     bool CanCreateLfgProposal(lfg::Lfg5Guids const& guids) override

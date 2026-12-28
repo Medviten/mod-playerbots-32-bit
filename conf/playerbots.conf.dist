@@ -474,6 +474,12 @@ Playerbots.SyncQuestForPlayer = 0
 # Default: 1 (enabled)
 Playerbots.DropObsoleteQuests = 1
 
+# Bots can enter dungeons and raids without the necessary quests, items and achievements.
+# This also applies to the dungeon finder. The level limits still apply.
+# Set this to 0 to give bots the same requirements as players.
+# Default: 1 (enabled)
+Playerbots.IgnoreInstanceRequirements = 1
+
 #
 #
 ####################################################################################################
